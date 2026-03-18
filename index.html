@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Bản đồ gia sư FREE</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+  <!-- Marker Cluster -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.Default.css"/>
+  <script src="https://unpkg.com/leaflet.markercluster/dist/leaflet.markercluster.js"></script>
+
+  <style>
+    body { margin: 0; }
+    #map { height: 100vh; width: 100%; }
+  </style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<script>
+const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTl3sqKwuoXFA2mTdddY7M12hpZsjVbHiTUw7E8q9f5i2EtwKC7pLT8H8XzHHlBijq4m62a-IW3xHuR/pub?gid=962361719&single=true&output=csv";
+
+// 🎨 màu theo môn
+function getColor(subject) {
+  subject = (subject || "").toLowerCase();
+
+  if (subject.includes("toán")) return "red";
+  if (subject.includes("anh")) return "blue";
+  if (subject.includes("hóa")) return "orange";
+  if (subject.includes("sinh")) return "green";
+  if (subject.includes("lý")) return "violet";
+
+  return "red";
+}
+
+// 📍 icon marker
+function createIcon(color) {
+  return new L.Icon({
+    iconUrl: `https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-${color}.png`,
+    shadowUrl: 'https://unpkg.com/leaflet/dist/images/marker-shadow.png',
+    iconSize: [25, 41],
+    iconAnchor: [12, 41]
+  });
+}
+
+// 🔥 parse CSV chuẩn (fix lỗi dấu phẩy)
+function parseCSV(text) {
+  const rows = text.split("\n").slice(1);
+
+  return rows.map(r => {
+    const cols = r.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+
+    return {
+      name: cols[0],
+      subject: cols[1],
+      address: cols[2],
+      lat: parseFloat(cols[3]),
+      lng: parseFloat(cols[4])
+    };
+  });
+}
+
+// 🚀 load data
+async function loadData() {
+  const res = await fetch(CSV_URL);
+  const text = await res.text();
+  return parseCSV(text);
+}
+
+// 🗺️ init map
+const map = L.map('map');
+
+// nền bản đồ FREE
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19
+}).addTo(map);
+
+// 🔥 cluster group
+const markers = L.markerClusterGroup();
+
+loadData().then(data => {
+
+  const bounds = [];
+
+  data.forEach(item => {
+
+    if (!item.lat || !item.lng) return;
+
+    const marker = L.marker([item.lat, item.lng], {
+      icon: createIcon(getColor(item.subject))
+    });
+
+    marker.bindPopup(`
+      <b>${item.name}</b><br>
+      📚 ${item.subject}<br>
+      📍 ${item.address}
+    `);
+
+    markers.addLayer(marker);
+
+    // lưu tọa độ để auto zoom
+    bounds.push([item.lat, item.lng]);
+  });
+
+  map.addLayer(markers);
+
+  // 🚀 AUTO HIỆN TẤT CẢ GIA SƯ
+  if (bounds.length > 0) {
+    map.fitBounds(bounds, {
+      padding: [50, 50]
+    });
+  } else {
+    // fallback nếu không có dữ liệu
+    map.setView([10.7769, 106.7009], 11);
+  }
+
+});
+</script>
+
+</body>
+</html>
